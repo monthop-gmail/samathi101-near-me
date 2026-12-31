@@ -6,6 +6,14 @@ const { ev, $, $$, type, expected } = app;
 const PENDING_NAME = expected.pendingSample.name;
 
 setTimeout(async () => {
+  console.log('\n[0] ภาพแผนที่');
+  // CARTO บังคับ API key ตั้งแต่ปลายปี 2026 ไม่ใส่จะได้ภาพลายน้ำ "API KEY REQUIRED" ทั้งแผนที่
+  check('มีชั้นภาพแผนที่ชั้นเดียว', app.tiles.length, 1);
+  check('ไม่ได้ใช้ภาพจาก CARTO ที่ต้องมี API key', /cartocdn/.test(app.tiles[0].url), false);
+  check('ลิงก์ภาพแผนที่ไม่มี key ฝังอยู่', /[?&](key|api_key|apikey|token|access_token)=/i.test(app.tiles[0].url), false);
+  check('ชั้นภาพแผนที่บอกที่มา OpenStreetMap', /OpenStreetMap/.test(app.tiles[0].options.attribution || ''), true);
+  check('แสดงที่มาของแผนที่บนจอ', !!app.attributionControl, true);
+
   console.log('\n[1] แยกสาขาที่ไม่มีพิกัดออกจากแผนที่');
   check(`แสดงทั้งหมด ${expected.total} สาขา (ซ่อนสาขาสาธิต 999)`, ev('allBranches.length'), expected.total);
   check('ซ่อนสาขาสาธิตแล้ว', ev('allBranches.some(b => b.number === 999)'), false);

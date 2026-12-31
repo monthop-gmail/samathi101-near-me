@@ -211,6 +211,8 @@ async function loadBranches() {
         }
 
         renderMarkers();
+        // สีภาคขึ้นตั้งแต่เปิดหน้า (เจ้าของโปรเจกต์ขอ 31 ธ.ค. 2569) — ไม่ await: หมุดและรายการไม่ต้องรอไฟล์ขอบเขตจังหวัด
+        showAreas();
         renderFilterChips();
         renderAllBranchesList();
 
@@ -476,6 +478,99 @@ function countBy(getValue) {
     return counts;
 }
 
+// ---------- ชั้นพื้นที่ภาค / กลุ่มสาขา บนแผนที่ ----------
+// แนวเดียวกับแผนที่กลุ่มสาขาของ vidhisa-49m: ระบายสีจังหวัดตามภาคหรือกลุ่มสาขา
+// จังหวัดได้สีจากสาขาที่อยู่ในจังหวัดนั้น (ข้อมูลใน branches.json) ไม่มีตารางจังหวัดแยก
+// เปิดหน้ามาเป็นสีตามภาค (โหมดเริ่มต้น) ไฟล์ขอบเขตจังหวัดโหลดคู่ขนาน ไม่ถ่วงหมุดและรายการ
+const AREA_GEOJSON = 'data/thailand-provinces.geojson';
+const REGION_COLORS = {
+    'กรุงเทพฯ และปริมณฑล': '#e11d48',
+    'ภาคกลาง': '#f59e0b',
+    'ภาคเหนือ': '#16a34a',
+    'ภาคตะวันออกเฉียงเหนือ': '#7c3aed',
+    'ภาคตะวันออก': '#0891b2',
+    'ภาคตะวันตก': '#c2410c',
+    'ภาคใต้': '#2563eb',
+};
+const AREA_NO_COLOR = '#94a3b8';
+let areaLayer = null;       // L.geoJSON ของขอบเขตจังหวัด (null = ยังไม่โหลด)
+let areaLoading = null;     // Promise ระหว่างโหลด กันโหลดซ้ำ
+let areaWanted = false;     // ผู้ใช้เคยกดภาค / กลุ่ม / ชิปแล้วหรือยัง
+let provinceAreas = null;   // id จังหวัด -> { regions: Map, groups: Map }
+
+function groupColor(id) {
+    // 30 กลุ่ม: หมุนสีด้วยมุมทอง เลขกลุ่มติดกันได้สีห่างกัน
+    return `hsl(${(Number(id) * 137.5) % 360}, 68%, 46%)`;
+}
+
+function areaColor(mode, value) {
+    if (value === null || value === undefined) return AREA_NO_COLOR;
+    return mode === 'group' ? groupColor(value) : (REGION_COLORS[value] || AREA_NO_COLOR);
+}
+
+function buildProvinceAreas() {
+    const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    provinceAreas = new Map();
+    allBranches.forEach(b => {
+        const pid = b.province && b.province.id;
+        if (!pid) return;
+        if (!provinceAreas.has(pid)) provinceAreas.set(pid, { regions: new Map(), groups: new Map() });
+        const p = provinceAreas.get(pid);
+        if (b.custom_region && b.custom_region !== 'ต่างประเทศ') bump(p.regions, b.custom_region);
+        if (b.group_id && b.group_id !== PLACEHOLDER_GROUP_ID) bump(p.groups, b.group_id);
+    });
+}
+
+// ค่าที่มีสาขามากที่สุดในจังหวัด (กรุงเทพฯ มีหลายกลุ่ม จึงได้สีของกลุ่มที่มีสาขามากที่สุดเมื่อยังไม่เลือกกลุ่ม)
+function majority(counts) {
+    let best = null, bestN = 0;
+    counts.forEach((n, k) => { if (n > bestN) { best = k; bestN = n; } });
+    return best;
+}
+
+function areaStyle(feature) {
+    const hidden = { stroke: false, fill: false };
+    const p = provinceAreas && provinceAreas.get(feature.properties.id);
+    if (!p) return hidden;
+    const isGroup = chipMode === 'group';
+    const counts = isGroup ? p.groups : p.regions;
+    const active = isGroup ? activeGroup : activeRegion;
+    if (active !== null) {
+        // เลือกภาค / กลุ่มแล้ว: เน้นเฉพาะจังหวัดที่มีสาขาของภาค / กลุ่มนั้น
+        if (!counts.has(active)) return hidden;
+        const c = areaColor(chipMode, active);
+        return { stroke: true, color: c, weight: 2, opacity: 0.9, fill: true, fillColor: c, fillOpacity: 0.3 };
+    }
+    const value = majority(counts);
+    if (value === null) return hidden;
+    const c = areaColor(chipMode, value);
+    return { stroke: true, color: c, weight: 1, opacity: 0.55, fill: true, fillColor: c, fillOpacity: 0.2 };
+}
+
+function refreshAreaLayer() {
+    if (areaLayer) areaLayer.setStyle(areaStyle);
+}
+
+// เรียกตอนเปิดหน้า และทุกครั้งที่กดปุ่มภาค / กลุ่ม หรือชิป — โหลดไฟล์ครั้งแรก ครั้งต่อไปแค่เปลี่ยนสี
+// โหลดไม่ได้ (ออฟไลน์ครั้งแรก ฯลฯ) ก็ข้ามไป แผนที่และตัวกรองยังใช้ได้ตามเดิม
+function showAreas() {
+    areaWanted = true;
+    if (areaLayer) { refreshAreaLayer(); return Promise.resolve(); }
+    if (areaLoading) return areaLoading;
+    if (!map || typeof L.geoJSON !== 'function') return Promise.resolve();
+    areaLoading = fetch(AREA_GEOJSON, { cache: 'no-cache' })
+        .then(res => res.json())
+        .then(geo => {
+            if (!geo || !Array.isArray(geo.features)) return;
+            if (!provinceAreas) buildProvinceAreas();
+            // interactive: false — พื้นที่สีไม่รับการแตะ การแตะแผนที่และหมุดจึงเหมือนเดิม
+            areaLayer = L.geoJSON(geo, { style: areaStyle, interactive: false }).addTo(map);
+        })
+        .catch(err => console.warn('โหลดขอบเขตจังหวัดไม่ได้', err))
+        .finally(() => { areaLoading = null; });
+    return areaLoading;
+}
+
 // สร้างชิปกรองจากข้อมูลจริง — โหมดภาคเรียงตามจำนวนสาขา โหมดกลุ่มเรียงตามเลขกลุ่ม
 function renderFilterChips() {
     const isGroupMode = chipMode === 'group';
@@ -499,11 +594,14 @@ function renderFilterChips() {
         chip.type = 'button';
         chip.className = 'chip' + (active === value ? ' active' : '');
         chip.setAttribute('aria-pressed', String(active === value));
-        chip.innerHTML = `${esc(label)} <span class="chip-count">${count}</span>`;
+        // จุดสีหน้าชิป = คำอธิบายสีของพื้นที่บนแผนที่ (สีคำนวณจากค่าของเราเอง ไม่ใช่ข้อมูลจากภายนอก)
+        const dot = (value !== null && areaWanted) ? `<span class="chip-dot" style="background:${areaColor(chipMode, value)}"></span>` : '';
+        chip.innerHTML = `${dot}${esc(label)} <span class="chip-count">${count}</span>`;
         chip.onclick = () => {
             // กดชิปเดิมซ้ำ = ยกเลิกการกรอง
             const next = active === value ? null : value;
             if (isGroupMode) activeGroup = next; else activeRegion = next;
+            showAreas();
             renderFilterChips();
             applySearch(document.getElementById('branch-search').value);
             container.scrollLeft = 0;
@@ -515,7 +613,11 @@ function renderFilterChips() {
 // สลับระหว่างชิปภาคกับชิปกลุ่ม — ล้างตัวกรองอีกโหมดทิ้ง เพื่อไม่ให้เหลือ
 // ตัวกรองที่ผู้ใช้มองไม่เห็นค้างอยู่
 function setChipMode(mode) {
-    if (chipMode === mode) return;
+    if (chipMode === mode) {
+        // กดโหมดที่เลือกอยู่แล้ว: ถ้าตอนเปิดหน้าโหลดขอบเขตจังหวัดไม่สำเร็จ ให้ลองอีกครั้ง
+        if (!areaLayer) showAreas();
+        return;
+    }
     chipMode = mode;
     if (mode === 'group') activeRegion = null; else activeGroup = null;
 
@@ -525,6 +627,7 @@ function setChipMode(mode) {
         btn.setAttribute('aria-pressed', String(chipMode === m));
     });
 
+    showAreas();
     renderFilterChips();
     applySearch(document.getElementById('branch-search').value);
     document.getElementById('filter-chips').scrollLeft = 0;

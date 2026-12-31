@@ -21,6 +21,8 @@ function createApp({ url = 'http://localhost/', withCluster = true } = {}) {
         flyToCalls: 0,
         mapLayers: new Set(),    // layer ที่อยู่บน map โดยตรง (markerLayer + หมุดผู้ใช้)
         groupLayers: new Set(),  // หมุดสาขาที่อยู่ใน markerLayer
+        tiles: [],               // ทุก tileLayer ที่ app.js สร้าง (url + options)
+        attributionControl: null, // ตัวแสดงที่มาของแผนที่ ถ้า app.js ใส่
         toasts: [],
         copied: [],
         usedCluster: withCluster,
@@ -52,8 +54,11 @@ function createApp({ url = 'http://localhost/', withCluster = true } = {}) {
 
     window.L = {
         map: () => mapStub,
-        tileLayer: () => ({ addTo() { return this; } }),
-        control: { zoom: () => ({ addTo() {} }) },
+        tileLayer: (url, options) => { state.tiles.push({ url, options: options || {} }); return { addTo() { return this; } }; },
+        control: {
+            zoom: () => ({ addTo() {} }),
+            attribution: o => ({ addTo() { state.attributionControl = o || {}; } }),
+        },
         divIcon: o => o,
         latLng,
         latLngBounds: coords => ({ coords }),

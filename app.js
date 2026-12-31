@@ -42,15 +42,21 @@ function hasUsableCoords(branch) {
 function initMap() {
     map = L.map('map', {
         zoomControl: false,
-        attributionControl: false,
+        attributionControl: false, // ใส่เองข้างล่าง วางมุมซ้ายบนของแผนที่ เพราะขอบล่างถูกแผ่นรายการสาขาบัง
         zoomSnap: 0.1, // Magical Fluid Zoom
         zoomDelta: 0.5
     }).setView([13.2, 101.2], 5.8); 
 
-    // Normal / Light Map style (CartoDB Voyager)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
-        maxZoom: 19
+    // ภาพแผนที่จาก OpenStreetMap โดยตรง ไม่ต้องใช้ API key
+    // (เดิมใช้ CARTO Voyager แต่ตั้งแต่ปลายปี 2026 CARTO บังคับ API key ไม่ใส่จะได้ภาพลายน้ำ "API KEY REQUIRED"
+    //  และเว็บนี้เป็นไฟล์นิ่ง ใส่ key ไม่ได้โดยไม่ hardcode ซึ่งผิดกฎของโปรเจกต์)
+    // เงื่อนไขการใช้ของ OpenStreetMap: ต้องแสดงที่มาบนแผนที่เสมอ ห้ามซ่อน
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
     }).addTo(map);
+
+    L.control.attribution({ position: 'topleft', prefix: false }).addTo(map);
 
     L.control.zoom({
         position: 'bottomright'

@@ -22,6 +22,12 @@ setTimeout(async () => {
   check('ปุ่มตำแหน่งของฉันมี class เด่น', $('#locate-me-btn').classList.contains('locate-btn'), true);
   check('แผ่นรายการมีปุ่มค้นหาใกล้ฉัน', !!$('#nearest-branches-list .locate-inline-btn'), true);
 
+  console.log('\n[0.7] สีภาคขึ้นตั้งแต่เปิดหน้า');
+  check('มีชั้นพื้นที่ตั้งแต่เปิดหน้า โดยยังไม่ได้กดอะไร', !!app.areaLayer, true);
+  check('ชิปภาคมีจุดสีตั้งแต่เปิดหน้า', $$('#filter-chips .chip-dot').length, $$('#filter-chips .chip').length - 1);
+  check('จังหวัดที่ระบายตอนเปิดหน้าใช้สีของภาค',
+    [...app.areaLayer.styles.values()].filter(s => s.fill).every(s => Object.values(ev('REGION_COLORS')).includes(s.fillColor)), true);
+
   console.log('\n[1] แยกสาขาที่ไม่มีพิกัดออกจากแผนที่');
   check(`แสดงทั้งหมด ${expected.total} สาขา (ซ่อนสาขาสาธิต 999)`, ev('allBranches.length'), expected.total);
   check('ซ่อนสาขาสาธิตแล้ว', ev('allBranches.some(b => b.number === 999)'), false);

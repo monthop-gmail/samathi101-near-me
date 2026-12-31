@@ -839,3 +839,14 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
     .action-btn.locate-btn { animation: none; }
 }
+
+/* จุดสีหน้าชิป: คำอธิบายสีของพื้นที่ภาค / กลุ่มบนแผนที่ */
+.chip-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: baseline;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}

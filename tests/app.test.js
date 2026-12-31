@@ -222,6 +222,27 @@ setTimeout(async () => {
     check('แสดงหมายเหตุรายสาขา', $('.coords-note').textContent, review.coords_note);
   }
 
+  console.log('\n[15] พื้นที่สีตามภาค / กลุ่มบนแผนที่');
+  ev('activeRegion = null; activeGroup = null; chipMode = "region"');
+  await ev('showAreas()');
+  check('มีชั้นพื้นที่บนแผนที่', !!app.areaLayer, true);
+  check('โหลดไฟล์ขอบเขตจังหวัดครั้งเดียว', app.areaFetches, 1);
+  check('พื้นที่สีไม่รับการแตะ', app.areaLayer.options.interactive, false);
+  check('มีขอบเขตครบ 77 จังหวัด', app.areaLayer.features.length, 77);
+  const shown = () => [...app.areaLayer.styles.values()].filter(s => s.fill).length;
+  const provincesOf = fn => new Set(ev('allBranches').filter(fn).map(b => b.province && b.province.id).filter(Boolean)).size;
+  ev('refreshAreaLayer()');
+  check('โหมดภาค ยังไม่เลือก: ระบายทุกจังหวัดที่มีสาขาจัดภาคแล้ว', shown(),
+    provincesOf(b => b.custom_region && b.custom_region !== 'ต่างประเทศ'));
+  ev('activeRegion = "ภาคใต้"; refreshAreaLayer()');
+  check('เลือกภาคใต้: ระบายเฉพาะจังหวัดที่มีสาขาภาคใต้', shown(), provincesOf(b => b.custom_region === 'ภาคใต้'));
+  check('จังหวัดที่ระบายใช้สีของภาคใต้',
+    [...app.areaLayer.styles.values()].filter(s => s.fill).every(s => s.fillColor === ev('REGION_COLORS["ภาคใต้"]')), true);
+  ev('activeRegion = null; chipMode = "group"; activeGroup = 3; refreshAreaLayer()');
+  check('เลือกกลุ่ม 3: ระบายเฉพาะจังหวัดที่มีสาขากลุ่ม 3', shown(), provincesOf(b => b.group_id === 3));
+  ev('activeGroup = null; chipMode = "region"; refreshAreaLayer(); renderFilterChips()');
+  check('ชิปมีจุดสีเป็นคำอธิบาย', $$('#filter-chips .chip-dot').length, $$('#filter-chips .chip').length - 1);
+
   console.log(`\nJS errors: ${app.errors.length ? app.errors.join('; ') : 'ไม่มี'}`);
   console.log(`\nผลรวม: ผ่าน ${counts.pass} / ไม่ผ่าน ${counts.fail}`);
   process.exit(counts.fail ? 1 : 0);

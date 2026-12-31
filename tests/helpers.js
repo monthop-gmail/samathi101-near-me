@@ -21,6 +21,8 @@ function createApp({ url = 'http://localhost/', withCluster = true } = {}) {
         flyToCalls: 0,
         mapLayers: new Set(),    // layer ที่อยู่บน map โดยตรง (markerLayer + หมุดผู้ใช้)
         groupLayers: new Set(),  // หมุดสาขาที่อยู่ใน markerLayer
+        areaLayer: null,         // ชั้นพื้นที่ภาค / กลุ่ม (L.geoJSON) ถ้า app.js สร้าง
+        areaFetches: 0,          // จำนวนครั้งที่โหลดไฟล์ขอบเขตจังหวัด
         tiles: [],               // ทุก tileLayer ที่ app.js สร้าง (url + options)
         attributionControl: null, // ตัวแสดงที่มาของแผนที่ ถ้า app.js ใส่
         toasts: [],
@@ -54,6 +56,17 @@ function createApp({ url = 'http://localhost/', withCluster = true } = {}) {
 
     window.L = {
         map: () => mapStub,
+        geoJSON: (geo, options) => {
+            const layer = {
+                features: geo.features,
+                options,
+                styles: new Map(),
+                setStyle(fn) { geo.features.forEach(f => layer.styles.set(f.properties.id, fn(f))); return layer; },
+                addTo() { state.areaLayer = layer; return layer; },
+            };
+            layer.setStyle(options.style);
+            return layer;
+        },
         tileLayer: (url, options) => { state.tiles.push({ url, options: options || {} }); return { addTo() { return this; } }; },
         control: {
             zoom: () => ({ addTo() {} }),
@@ -89,6 +102,11 @@ function createApp({ url = 'http://localhost/', withCluster = true } = {}) {
     window.fetch = (url) => {
         if (String(url).startsWith('branches.json')) {
             return Promise.resolve({ json: () => Promise.resolve(JSON.parse(branchesJson)) });
+        }
+        if (String(url).startsWith('data/thailand-provinces.geojson')) {
+            state.areaFetches++;
+            const file = path.join(__dirname, '..', 'data', 'thailand-provinces.geojson');
+            return Promise.resolve({ json: () => Promise.resolve(JSON.parse(fs.readFileSync(file, 'utf8'))) });
         }
         return Promise.resolve({
             json: () => Promise.resolve({ thailandView: { lat: 11.9, lng: 102.3, zoom: 4.9 } }),

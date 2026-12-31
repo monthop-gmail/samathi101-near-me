@@ -52,6 +52,7 @@ def apply_manual_coordinates(branches):
         manual = json.load(f).get('branches', {})
 
     applied = 0
+    overridden = 0
     superseded = []
 
     for branch in branches:
@@ -60,9 +61,17 @@ def apply_manual_coordinates(branches):
             continue
 
         if has_usable_coords(branch):
-            # ระบบหลักมีพิกัดจริงแล้ว ให้ลบรายการนี้ออกจากไฟล์ manual ได้
-            superseded.append(branch['number'])
-            continue
+            # รายการแบบ override: ระบบหลักมีพิกัด แต่เป็นพิกัดของสถานที่เดิมก่อนสาขาย้าย
+            # ใช้พิกัดของทีมแทนเฉพาะตอนที่ระบบหลักยังเป็นค่าเก่าค่านั้นอยู่ (stale_latitude/stale_longitude)
+            # ถ้าระบบหลักแก้พิกัดแล้ว ค่าจะไม่ตรง จึงกลับไปใช้ของระบบหลักเองโดยอัตโนมัติ
+            stale = (entry.get('override')
+                     and str(branch.get('latitude')) == str(entry.get('stale_latitude'))
+                     and str(branch.get('longitude')) == str(entry.get('stale_longitude')))
+            if not stale:
+                # ระบบหลักมีพิกัดจริงแล้ว ให้ลบรายการนี้ออกจากไฟล์ manual ได้
+                superseded.append(branch['number'])
+                continue
+            overridden += 1
 
         branch['latitude'] = entry['latitude']
         branch['longitude'] = entry['longitude']
@@ -72,6 +81,8 @@ def apply_manual_coordinates(branches):
         applied += 1
 
     print(f"Applied manual coordinates to {applied} branches.")
+    if overridden:
+        print(f"ในจำนวนนี้ {overridden} สาขาเป็นการแทนพิกัดเก่าของระบบหลัก (override)")
     if superseded:
         print("ระบบหลักมีพิกัดของสาขาเหล่านี้แล้ว ลบออกจาก manual_coordinates.json ได้: "
               + ', '.join(str(n) for n in superseded))

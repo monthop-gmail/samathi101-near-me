@@ -392,7 +392,8 @@ function locateUser() {
         else if (error.code === 3) errorMsg = 'หมดเวลารอพิกัด (Timeout)';
 
         showToast(errorMsg);
-        document.getElementById('nearest-branches-list').innerHTML = `<div class="location-prompt" style="color:#ff6b6b; font-size: 0.9rem; text-align: center; padding: 1rem 0;">${errorMsg}</div>`;
+        // errorMsg เป็นข้อความคงที่ของเราเอง ไม่ใช่ข้อมูลจากภายนอก · มีปุ่มให้ลองใหม่ ไม่ต้องเลื่อนกลับไปหาปุ่มด้านบน
+        document.getElementById('nearest-branches-list').innerHTML = `<div class="location-prompt is-error"><p>${errorMsg}</p><button type="button" class="action-btn-large locate-inline-btn">ลองอีกครั้ง</button></div>`;
     }, geoOptions);
 }
 
@@ -659,10 +660,20 @@ function clearBranchFromUrl() {
     window.history.replaceState(null, '', url.pathname + url.search);
 }
 
-async function shareBranch(branch) {
-    const url = branchUrl(branch.number);
-    const title = `สาขา ${branch.number}: ${branch.name}`;
+function shareBranch(branch) {
+    return shareLink(`สาขา ${branch.number}: ${branch.name}`, branchUrl(branch.number));
+}
 
+// แชร์ตัวเว็บ (ปุ่ม "แชร์" ข้างชื่อเว็บ) — ลิงก์หน้าแรก ไม่พ่วงเลขสาขาหรือคำค้นที่เปิดอยู่
+function appUrl() {
+    return window.location.origin + window.location.pathname;
+}
+
+function shareApp() {
+    return shareLink('สถาบันพลังจิตตานุภาพ ใกล้ฉัน — ค้นหาสาขาที่อยู่ใกล้คุณ', appUrl());
+}
+
+async function shareLink(title, url) {
     // มือถือส่วนใหญ่มี Web Share API ให้เลือกส่งเข้า LINE ได้เลย
     if (navigator.share) {
         try {
@@ -738,6 +749,11 @@ document.addEventListener('DOMContentLoaded', () => {
     loadBranches();
 
     document.getElementById('locate-me-btn').onclick = locateUser;
+    document.getElementById('share-app-btn').onclick = shareApp;
+    // ปุ่ม "ค้นหาสาขาใกล้ฉัน" / "ลองอีกครั้ง" ในแผ่นรายการ ถูกสร้างใหม่ได้ จึงฟังที่กล่องแม่
+    document.getElementById('nearest-branches-list').addEventListener('click', (e) => {
+        if (e.target.closest('.locate-inline-btn')) locateUser();
+    });
     document.getElementById('fit-thailand-btn').onclick = fitThailand;
     document.getElementById('chip-mode-region').onclick = () => setChipMode('region');
     document.getElementById('chip-mode-group').onclick = () => setChipMode('group');

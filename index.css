@@ -786,3 +786,56 @@ h2 {
         gap: 10px;
     }
 }
+
+
+/* ---------- ปุ่มแชร์เว็บ (ข้างชื่อเว็บ) ---------- */
+.logo-container { justify-content: space-between; }
+.logo-container h1 { min-width: 0; }
+.share-app-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(165, 180, 252, 0.45);
+    background: rgba(99, 102, 241, 0.14);
+    color: #c7d2fe;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.share-app-btn:hover { background: rgba(99, 102, 241, 0.28); color: #fff; }
+.share-app-btn:active { transform: scale(0.95); }
+.share-app-btn:focus-visible { outline: 2px solid #a5b4fc; outline-offset: 2px; }
+
+/* ---------- ปุ่มตำแหน่งของฉัน ให้สะดุดตา ---------- */
+/* ปุ่มเดียวบนแถบค้นหาที่มีสีทึบ วงแสงกระเพื่อม 3 รอบตอนเปิดหน้าแล้วหยุด (ไม่วนไม่สิ้นสุด กันกินแบต) */
+.action-btn.locate-btn {
+    background: var(--primary-gradient);
+    color: #fff;
+    width: 40px;
+    height: 40px;
+    box-shadow: 0 2px 10px rgba(99, 102, 241, 0.55);
+    animation: locate-ring 2s ease-out 0.8s 3;
+}
+.action-btn.locate-btn svg { width: 22px; height: 22px; }
+.action-btn.locate-btn:hover { background: var(--primary-gradient); color: #fff; filter: brightness(1.12); }
+@keyframes locate-ring {
+    0%   { box-shadow: 0 2px 10px rgba(99, 102, 241, 0.55), 0 0 0 0 rgba(165, 180, 252, 0.75); }
+    100% { box-shadow: 0 2px 10px rgba(99, 102, 241, 0.55), 0 0 0 14px rgba(165, 180, 252, 0); }
+}
+
+/* ปุ่มเดียวกันในแผ่นรายการ ใต้หัวข้อ "สาขาใกล้คุณที่สุด" */
+.location-prompt { text-align: center; padding: 0.75rem 0 1rem; }
+.location-prompt p { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.6rem; }
+.location-prompt .locate-inline-btn { width: 100%; font-size: 1rem; }
+.location-prompt .locate-inline-btn:hover { transform: none; filter: brightness(1.1); }
+.location-prompt.is-error p { color: #ff6b6b; font-size: 0.9rem; margin: 0 0 0.75rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    .action-btn.locate-btn { animation: none; }
+}

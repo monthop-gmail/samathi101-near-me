@@ -14,6 +14,14 @@ setTimeout(async () => {
   check('ชั้นภาพแผนที่บอกที่มา OpenStreetMap', /OpenStreetMap/.test(app.tiles[0].options.attribution || ''), true);
   check('แสดงที่มาของแผนที่บนจอ', !!app.attributionControl, true);
 
+  console.log('\n[0.5] ปุ่มแชร์เว็บ และปุ่มค้นหาใกล้ฉันในแผ่นรายการ');
+  check('มีปุ่มแชร์เว็บ', !!$('#share-app-btn'), true);
+  await $('#share-app-btn').onclick();
+  check('แชร์แล้วได้ลิงก์หน้าแรก ไม่พ่วงเลขสาขา', app.copied[app.copied.length - 1], ev('appUrl()'));
+  check('ลิงก์ที่แชร์ไม่มี query', /[?#]/.test(app.copied[app.copied.length - 1]), false);
+  check('ปุ่มตำแหน่งของฉันมี class เด่น', $('#locate-me-btn').classList.contains('locate-btn'), true);
+  check('แผ่นรายการมีปุ่มค้นหาใกล้ฉัน', !!$('#nearest-branches-list .locate-inline-btn'), true);
+
   console.log('\n[1] แยกสาขาที่ไม่มีพิกัดออกจากแผนที่');
   check(`แสดงทั้งหมด ${expected.total} สาขา (ซ่อนสาขาสาธิต 999)`, ev('allBranches.length'), expected.total);
   check('ซ่อนสาขาสาธิตแล้ว', ev('allBranches.some(b => b.number === 999)'), false);
